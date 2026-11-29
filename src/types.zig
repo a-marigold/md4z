@@ -12,7 +12,7 @@ pub fn blockFromType(comptime block_type: BlockType, detail: ?*anyopaque) @field
     return switch (block_fields_len) {
         0 => .{},
         1 => switch (Block) {
-            blocks.TableHead => .{ .data = .{ .detail = @ptrCast(@alignCast(detail)) } },
+            blocks.TableHeadCell => .{ .data = .{ .detail = @ptrCast(@alignCast(detail)) } },
             else => .{ .detail = @ptrCast(@alignCast(detail)) },
         },
         else => unreachable,
@@ -35,11 +35,11 @@ pub const BlockType = enum(md4c.MD_BLOCKTYPE) {
     Html = md4c.MD_BLOCK_HTML,
     Paragraph = md4c.MD_BLOCK_P,
     Table = md4c.MD_BLOCK_TABLE,
-    TableHead = md4c.MD_BLOCK_THEAD,
+    TableHeadCell = md4c.MD_BLOCK_THEAD,
     TableBody = md4c.MD_BLOCK_TBODY,
     TableRow = md4c.MD_BLOCK_TR,
     TableHeadRow = md4c.MD_BLOCK_TH,
-    TableData = md4c.MD_BLOCK_TD,
+    TableCell = md4c.MD_BLOCK_TD,
     FootnoteDeclSection = md4c.MD_BLOCK_FOOTNOTE_DEF_SECTION,
     FootnoteDecl = md4c.MD_BLOCK_FOOTNOTE_DEF,
     Admonition = md4c.MD_BLOCK_ADMONITION,
@@ -184,12 +184,12 @@ pub const blocks = struct {
         pub const Promoted = struct { column_count: u32, head_row_count: u32, body_row_count: u32 };
     };
 
-    pub const TableHead = struct { data: TableData };
+    pub const TableHeadCell = struct { cell: TableCell };
     pub const TableBody = struct {};
     pub const TableRow = struct {};
     pub const TableHeadRow = struct {};
 
-    pub const TableData = struct {
+    pub const TableCell = struct {
         detail: *const md4c.MD_BLOCK_TD_DETAIL,
 
         pub fn promote(self: @This()) Promoted {
