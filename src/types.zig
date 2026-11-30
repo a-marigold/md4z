@@ -1,4 +1,4 @@
-//! Types of markdown document structure.
+//! Elements of Markdown.
 
 const std = @import("std");
 const testing = std.testing;
@@ -12,16 +12,16 @@ pub fn blockFromType(comptime block_type: BlockType, detail: ?*anyopaque) @field
     return switch (block_fields_len) {
         0 => .{},
         1 => switch (Block) {
-            blocks.TableHeadCell => .{ .data = .{ .detail = @ptrCast(@alignCast(detail)) } },
+            blocks.TableHeadCell => .{ .cell = .{ .detail = @ptrCast(@alignCast(detail)) } },
             else => .{ .detail = @ptrCast(@alignCast(detail)) },
         },
-        else => unreachable,
+        else => comptime unreachable,
     };
 }
 /// Internal helper for `blockFromType`
 pub const BlockType = enum(md4c.MD_BLOCKTYPE) {
     // Names are in PascalCase to easily access
-    // `block` type declarations (like `OrderedList`)
+    // `blocks` type declarations (like `OrderedList`)
     // without enum's snake_case conversion
 
     Doc = md4c.MD_BLOCK_DOC,
@@ -35,10 +35,10 @@ pub const BlockType = enum(md4c.MD_BLOCKTYPE) {
     Html = md4c.MD_BLOCK_HTML,
     Paragraph = md4c.MD_BLOCK_P,
     Table = md4c.MD_BLOCK_TABLE,
-    TableHeadCell = md4c.MD_BLOCK_THEAD,
+    TableHead = md4c.MD_BLOCK_THEAD,
     TableBody = md4c.MD_BLOCK_TBODY,
     TableRow = md4c.MD_BLOCK_TR,
-    TableHeadRow = md4c.MD_BLOCK_TH,
+    TableHeadCell = md4c.MD_BLOCK_TH,
     TableCell = md4c.MD_BLOCK_TD,
     FootnoteDeclSection = md4c.MD_BLOCK_FOOTNOTE_DEF_SECTION,
     FootnoteDecl = md4c.MD_BLOCK_FOOTNOTE_DEF,
@@ -46,11 +46,10 @@ pub const BlockType = enum(md4c.MD_BLOCKTYPE) {
     BlankLine = md4c.MD_BLOCK_BLANK,
 };
 
-// TODO: list item next line indentation rules:
 /// Type declarations of blocks that `enterBlock` and `leaveBlock` receive.
 ///
 /// - Use `promote` function of blocks to translate their
-/// low-level `detail` pointer into a high-level struct.
+///   low-level `detail` pointer into a high-level struct.
 /// - Raw `detail` pointer can be used instead of `promote`.\
 ///   Note that dereferencing it after the callback finishes is UB.
 ///
@@ -106,23 +105,23 @@ pub const blocks = struct {
             const detail = self.detail;
             return switch (detail.is_task) {
                 0 => .{ .item = {} },
-                else => .{
-                    .task = .{
-                        .marker = @fromBackingInt(detail.task_mark),
-                        .marker_offset = detail.task_mark_offset,
-                    },
-                },
+                else => .{ .task = .{
+                    .marker = @fromBackingInt(detail.task_mark),
+                    .marker_offset = detail.task_mark_offset,
+                } },
             };
         }
-        pub const Promoted = union(enum) {
-            item,
-            task: struct { marker: TaskMarker, marker_offset: u32 },
-        };
+        pub const Promoted = union(enum) { item, task: Task };
 
-        pub const TaskMarker = enum(md4c.MD_CHAR) {
-            x = 'x',
-            X = 'X',
-            @" " = ' ',
+        pub const Task = struct {
+            marker: Marker,
+            marker_offset: u32,
+
+            pub const Marker = enum(md4c.MD_CHAR) {
+                x = 'x',
+                X = 'X',
+                @" " = ' ',
+            };
         };
     };
 
@@ -151,17 +150,14 @@ pub const blocks = struct {
         }
         pub const Promoted = struct {
             info: Attribute,
-
             /// The first substring of `info` attribute.
             lang: Attribute,
-
             fence: Fence,
         };
 
         pub const Fence = enum(md4c.MD_CHAR) {
             /// Indented code block has no fence.
             none = 0,
-
             @"`" = '`',
             @"~" = '~',
         };
@@ -176,18 +172,18 @@ pub const blocks = struct {
         pub fn promote(self: @This()) Promoted {
             const detail = self.detail;
             return .{
-                .column_count = detail.col_count,
+                .col_count = detail.col_count,
                 .head_row_count = detail.head_row_count,
                 .body_row_count = detail.body_row_count,
             };
         }
-        pub const Promoted = struct { column_count: u32, head_row_count: u32, body_row_count: u32 };
+        pub const Promoted = struct { col_count: u32, head_row_count: u32, body_row_count: u32 };
     };
 
-    pub const TableHeadCell = struct { cell: TableCell };
+    pub const TableHead = struct {};
     pub const TableBody = struct {};
     pub const TableRow = struct {};
-    pub const TableHeadRow = struct {};
+    pub const TableHeadCell = struct { cell: TableCell };
 
     pub const TableCell = struct {
         detail: *const md4c.MD_BLOCK_TD_DETAIL,
@@ -248,13 +244,13 @@ pub fn spanFromType(comptime span_type: SpanType, detail: ?*anyopaque) @field(sp
     return switch (span_fields_len) {
         0 => .{},
         1 => .{ .detail = @ptrCast(@alignCast(detail)) },
-        else => unreachable,
+        else => comptime unreachable,
     };
 }
 /// Internal helper for `spanFromType`.
 pub const SpanType = enum(md4c.MD_SPANTYPE) {
     // Names are in PascalCase to easily access
-    // `span` type declarations (like `WikiLink`)
+    // `spans` type declarations (like `WikiLink`)
     // without enum's snake_case conversion
 
     Emphasis = md4c.MD_SPAN_EM,
@@ -263,7 +259,7 @@ pub const SpanType = enum(md4c.MD_SPANTYPE) {
     Img = md4c.MD_SPAN_IMG,
     Code = md4c.MD_SPAN_CODE,
     Insert = md4c.MD_SPAN_INS,
-    Delete = md4c.MD_SPAN_DEL,
+    Strikethrough = md4c.MD_SPAN_DEL,
     LatexMath = md4c.MD_SPAN_LATEXMATH,
     LatexMathDisplay = md4c.MD_SPAN_LATEXMATH_DISPLAY,
     WikiLink = md4c.MD_SPAN_WIKILINK,
@@ -322,7 +318,7 @@ pub const spans = struct {
 
     pub const Code = struct {};
     pub const Insert = struct {};
-    pub const Delete = struct {};
+    pub const Strikethrough = struct {};
     pub const LatexMath = struct {};
     pub const LatexMathDisplay = struct {};
 
@@ -369,6 +365,15 @@ pub const Attribute = struct {
     /// May return `null` because Attribute
     /// in `md4c` may contain `null` in
     /// its `text` to represent emptiness.
+    ///
+    /// It's safe to omit null check when the spec says
+    /// an element cannot have empty attribute:
+    ///
+    /// E.g, images in Markdown cannot be without `src`,
+    /// so `Img.Promoted.src.promote().?` is safe.
+    ///
+    /// But the spec doesn't require title in images,
+    /// so `Img.Promoted.title.promote()` may return null.
     pub fn promote(self: @This()) ?Promoted {
         const detail = self.detail;
         return switch (detail.text) {
@@ -386,7 +391,6 @@ pub const Attribute = struct {
         substr_types: [*]const SubstrType,
         substr_offsets: [*]const u32,
 
-        // TODO: by value or not by value?
         pub fn iterate(self: @This()) SubstrIterator {
             return .{ .promoted = self, .substr_index = 0 };
         }
@@ -447,6 +451,14 @@ pub const TextType = enum(md4c.MD_TEXTTYPE) {
     latex_math = md4c.MD_TEXT_LATEXMATH,
 };
 
+test {
+    inline for (@typeInfo(blocks).@"struct".decl_names) |decl_name|
+        testing.refAllDecls(@field(blocks, decl_name));
+
+    inline for (@typeInfo(spans).@"struct".decl_names) |decl_name|
+        testing.refAllDecls(@field(spans, decl_name));
+}
+
 test "`ListItem.promote` returns `Promoted.item` if `detail` isn't a task" {
     const item_detail: md4c.MD_BLOCK_LI_DETAIL = .{
         .is_task = 0,
@@ -457,15 +469,15 @@ test "`ListItem.promote` returns `Promoted.item` if `detail` isn't a task" {
     const list_item: blocks.ListItem = .{ .detail = &item_detail };
 
     const promoted = list_item.promote();
-    try testing.expectEqual(.item, promoted);
+    try testing.expect(promoted == .item);
 }
 test "`ListItem.promote` returns `Promoted.task` if `detail` is a task" {
-    const marker = 'x';
+    const marker: blocks.ListItem.Task.Marker = .x;
     const marker_offset = 1;
 
     const task_detail: md4c.MD_BLOCK_LI_DETAIL = .{
         .is_task = 1,
-        .task_mark = marker,
+        .task_mark = @backingInt(marker),
         .task_mark_offset = marker_offset,
     };
 
@@ -473,7 +485,7 @@ test "`ListItem.promote` returns `Promoted.task` if `detail` is a task" {
 
     const promoted = list_item.promote();
 
-    try testing.expectEqual(.task, promoted);
+    try testing.expect(promoted == .task);
 
     try testing.expectEqual(marker, promoted.task.marker);
     try testing.expectEqual(marker_offset, promoted.task.marker_offset);
@@ -507,7 +519,7 @@ test "`Attribute.promote` returns `Promoted` if `detail` isn't empty" {
 
     const promoted = attr.promote() orelse return error.TestUnexpectedNull;
 
-    try testing.expectEqual(text, promoted.data);
+    try testing.expectEqualStrings(text, promoted.data);
 
     try testing.expectEqual(substr_type, promoted.substr_types[0]);
 
@@ -519,7 +531,7 @@ test "`Attribute.SubstrIterator` returns substrings" {
     const foo_data = "foo ";
     const foo_type: Attribute.SubstrType = .normal;
 
-    const entity_data = "gt;";
+    const entity_data = "&gt;";
     const entity_type: Attribute.SubstrType = .entity;
 
     const text = foo_data ++ entity_data;
@@ -542,11 +554,11 @@ test "`Attribute.SubstrIterator` returns substrings" {
 
     const foo_substr = iter.next() orelse return error.TestUnexpectedNull;
     try testing.expectEqual(foo_type, foo_substr.type);
-    try testing.expectEqual(foo_data, foo_substr.data);
+    try testing.expectEqualStrings(foo_data, foo_substr.data);
 
     const entity_substr = iter.next() orelse return error.TextUnexpectedNull;
     try testing.expectEqual(entity_type, entity_substr.type);
-    try testing.expectEqual(entity_data, entity_substr.data);
+    try testing.expectEqualStrings(entity_data, entity_substr.data);
 }
 
 test "`Attribute.SubstrIterator` always returns `null` after the last iteration" {
