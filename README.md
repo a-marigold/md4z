@@ -8,7 +8,7 @@ Zig bindings of [md4c](https://github.com/mity/md4c) Markdown parser.
 
 ### Installation
 
-1. `zig fetch --save https://github.com/a-marigold/md4z`
+1. `zig fetch --save https://github.com/a-marigold/md4z/archive/refs/tags/v0.1.0.tar.gz`
 2. ```zig
    // `build.zig`
    const md4z = b.dependency("md4z", .{ .target = target, .optimize = optimize });
