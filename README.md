@@ -17,11 +17,6 @@ Zig bindings of [md4c](https://github.com/mity/md4c) Markdown parser.
  
 ### Usage
 
-The main API of this library:
-1. `Parser(comptime Visitor: type)`.
-2. `Parser(Visitor).init(visitor: *Visitor, flags: Flags)`.
-3. `Parser(Visitor).parse(input: []const u8)`.
-
 #### Parser flags
 
 `Flags` is a `packed struct` with `bool` bits that specify
@@ -31,21 +26,29 @@ features and extensions of Markdown to support.
 
 #### Visitor
 
-`Visitor` is a namespace (`struct`, `enum`, `union`, `opaque`).
+`Visitor` is a namespace (`struct`, `enum`, `union`, `opaque`) with the 5 `pub fn` callbacks:
+1. `enterBlock`, `leaveBlock`, `enterSpan`, `leaveSpan` receive:
+   - `*Visitor`.
+   - Block or span - `anytype`.
+     Types of blocks and spans are in `block` and `span` namespaces.
+2. `text` receives:
+   - `*Visitor`.
+   - `text_type` enum (e.g `normal` or `code`).
+   - `data` - **non**-null-terminated slice of text.
 
-`Visitor` can have any fields, any declarations,
-but it must have all the 5 callbacks as `pub fn`.
-
-Parameters of callbacks: 
-- A mutable pointer to the visitor.
-- `enterBlock`, `leaveBlock`, `enterSpan` and `leaveSpan` also receive:
-
-  `block` or `span` - `anytype` of the block or span info struct. 
-- `text` also receives:
-  1. `text_type` - enum of kind of the text (`normal`, `code`, etc).
-  2. `data` - **non**-null-terminated slice of the text.
-
-Callbacks may or may not return errors. 
-If a callback returns an error, `parse` stops and returns that error.
+Callbacks may or may not return errors:
+- In generic callbacks, error types cannot be inferred (`!void`) and must be explicitly defined (`Error!void`).
+  Otherwise, zig hides the callback return type, but it's
+  needed for `parse` function to create `CallbackError` set.
+- When a callback returns an error, `parse` stops and returns that error.
 
 See the [`Parser` doctest](https://github.com/a-marigold/md4z/blob/main/src/parser.zig) for example of use.
+
+#### Blocks and Spans
+`blocks` and `spans` are namespaces with types of markdown elements.
+
+Elements that don't have additional info are empty `struct {}` 
+(to create an unique type which works in `switch` prongs).
+
+Elements with additional info have `detail` field, which is a raw `md4c` pointer to the info struct. 
+For a higher level abstraction, `promote` function of the element can be used, which converts the raw `detail` to a zig struct.

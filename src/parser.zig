@@ -8,22 +8,21 @@ const types = @import("types.zig");
 const blocks = types.blocks;
 const spans = types.spans;
 
-/// `Visitor` is a namespace (`struct`, `enum`, `union`, `opaque`) with the 5 `pub fn` callbacks.
-///
+/// `Visitor` is a namespace (`struct`, `enum`, `union`, `opaque`) with the 5 `pub fn` callbacks:
 /// 1. `enterBlock`, `leaveBlock`, `enterSpan`, `leaveSpan` receive:
-///    - A mutable pointer to the visitor.
+///    - `*Visitor`.
 ///    - Block or span - `anytype`.
 ///      Types of blocks and spans are in `block` and `span` namespaces.
 /// 2. `text` receives:
-///    - A mutable pointer to the visitor.
-///    - `TextType` (e.g `normal` or `code`).
+///    - `*Visitor`.
+///    - `text_type` enum (e.g `normal` or `code`).
 ///    - `data` - **non**-null-terminated slice of text.
 ///
 /// Callbacks may or may not return errors:
-/// - Error types cannot be inferred (`!void`) and must be explicitly defined (`Error!void`).
+/// - In generic callbacks, error types cannot be inferred (`!void`) and must be explicitly defined (`Error!void`).
 ///   Otherwise, zig hides the callback return type, but it's
 ///   needed for `parse` function to create `CallbackError` set.
-/// - When callback returns an error, `parse` stops and returns that error.
+/// - When a callback returns an error, `parse` stops and returns that error.
 ///
 /// See the doctest of `Parser` for example of use.
 pub fn Parser(comptime Visitor: type) type {
