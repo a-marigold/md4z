@@ -6,6 +6,7 @@ const parser = @import("parser.zig");
 
 pub const Parser = parser.Parser;
 pub const ParseError = parser.ParseError;
+pub const CallbackError = parser.CallbackError;
 
 pub const blocks = types.blocks;
 pub const spans = types.spans;
